@@ -16,7 +16,7 @@ import com.liskovsoft.youtubeapi.app.nsigsolver.provider.JsChallengeType
 
 internal abstract class JsRuntimeChalBaseJCP: JsChallengeProvider() {
     private val tag = JsRuntimeChalBaseJCP::class.simpleName
-    protected abstract val cacheSection: String
+    var cacheSection: String = "challenge-solver"
 
     private val jcpGuideUrl = "https://github.com/yt-dlp/yt-dlp/wiki/YouTube-JS-Challenges"
     private val repository = "yt-dlp/ejs"
@@ -34,18 +34,17 @@ internal abstract class JsRuntimeChalBaseJCP: JsChallengeProvider() {
         ScriptType.CORE to "yt.solver.core.min.js"
     )
 
-    protected abstract fun runJsRuntime(stdin: String): String
-
-    // MEETUBE: player whose solvers the kept runtime has compiled; cleared when the runtime is dropped
-    protected var compiledFor: String? = null
-    private val solveLock = Any()
+    /**
+     * Runs the script in a runtime of its own (see solvePlayer). Not for a provider that solves another way.
+     */
+    protected open fun runJsRuntime(stdin: String): String =
+        throw UnsupportedOperationException("${this::class.simpleName} solves without a script run of its own")
 
     override fun realBulkSolve(requests: List<JsChallengeRequest>): Sequence<JsChallengeProviderResponse> = sequence {
         val grouped: Map<String, List<JsChallengeRequest>> = requests.groupBy { it.input.playerUrl }
 
         for ((playerUrl, groupedRequests) in grouped) {
-            // MEETUBE: one solve at a time, so the startup warm-up and the first video share one compile
-            val output = synchronized(solveLock) { solve(playerUrl, groupedRequests) }
+            val output = solvePlayer(playerUrl, groupedRequests)
 
             for ((request, responseData) in groupedRequests.zip(output.responses)) {
                 if (responseData.type == "error") {
@@ -60,66 +59,67 @@ internal abstract class JsRuntimeChalBaseJCP: JsChallengeProvider() {
         }
     }
 
-    /** Solves one player's requests, reusing the compiled solvers when the runtime already holds this player. */
-    private fun solve(playerUrl: String, groupedRequests: List<JsChallengeRequest>): SolverOutput {
-        if (compiledFor == playerUrl) {
-            try {
-                parseOutput(runJsRuntime(constructCachedStdin(groupedRequests)))
-                    .takeIf { out -> out.type != "error" && out.responses.none { it.type == "error" } }
-                    ?.let { return it }
-            } catch (e: Exception) {
-                Log.e(tag, "Cached solve failed: ${e.message}")
-            }
-            compiledFor = null
+    /**
+     * The player's challenges solved: the player (or its preprocessed one, cached) and the challenges put in a script that runs in a
+     * runtime of its own (see runJsRuntime). A provider that keeps its runtime solves them its own way.
+     */
+    protected open fun solvePlayer(playerUrl: String, requests: List<JsChallengeRequest>): SolverOutput {
+        val data = ie.cache.load(cacheSection, getCacheKey(playerUrl))
+        var player = data?.code
+
+        val cached = if (player != null) {
+            true
+        } else {
+            player = getPlayer(playerUrl)
+            false
         }
 
-        run {
-            val data = ie.cache.load(cacheSection, "player:$playerUrl")
-            var player = data?.code
+        val stdin = constructStdin(player, cached, requests)
+        val output = parseOutput(runJsRuntime(stdin))
 
-            val cached = if (player != null) {
-                true
-            } else {
-                player = getPlayer(playerUrl)
-                false
-            }
+        val preprocessed = output.preprocessed_player
+        if (preprocessed != null)
+            ie.cache.store(cacheSection, getCacheKey(playerUrl), CachedData(preprocessed))
 
-            val stdin = constructStdin(player, cached, groupedRequests)
-            compiledFor = null
-            val output = parseOutput(runJsRuntime(stdin))
+        return output
+    }
 
-            if (output.type == "error")
-                throw JsChallengeProviderError(output.error ?: "Unknown solver output error")
-
-            val preprocessed = output.preprocessed_player
-            if (preprocessed != null)
-                ie.cache.store(cacheSection, "player:$playerUrl", CachedData(preprocessed))
-
-            compiledFor = playerUrl
-            return output
+    /**
+     * Of the solver's output. Throws for none, or an error of the whole run.
+     */
+    protected fun parseOutput(stdout: String): SolverOutput {
+        val gson = Gson()
+        val output: SolverOutput = try {
+            gson.fromJson(stdout, solverOutputType)
+        } catch (e: JsonSyntaxException) {
+            throw JsChallengeProviderError("Cannot parse solver output", e)
         }
+
+        if (output.type == "error")
+            throw JsChallengeProviderError(output.error ?: "Unknown solver output error")
+
+        return output
     }
 
-    private fun parseOutput(stdout: String): SolverOutput = try {
-        Gson().fromJson(stdout, solverOutputType)
-    } catch (e: JsonSyntaxException) {
-        throw JsChallengeProviderError("Cannot parse solver output", e)
-    }
+    /**
+     * Of the player's preprocessed one, in the cache
+     */
+    protected fun getCacheKey(playerUrl: String) = "player:$playerUrl"
 
-    private fun constructCachedStdin(requests: List<JsChallengeRequest>): String {
-        val jsonRequests = requests.map { mapOf("type" to it.type.value, "challenges" to it.input.challenges) }
-        return "JSON.stringify(jsc(${Gson().toJson(mapOf("type" to "cached", "requests" to jsonRequests))}));"
+    /**
+     * The challenges, as the solver takes them: each request's type and its challenges
+     */
+    protected fun toJsonRequests(requests: List<JsChallengeRequest>): List<Map<String, Any>> = requests.map { request ->
+        mapOf(
+            // TODO: i despise nsig name
+            //"type" to if (request.type.value == "n") "nsig" else request.type.value,
+            "type" to request.type.value,
+            "challenges" to request.input.challenges
+        )
     }
 
     private fun constructStdin(player: String, preprocessed: Boolean, requests: List<JsChallengeRequest>): String {
-        val jsonRequests = requests.map { request ->
-            mapOf(
-                // TODO: i despise nsig name
-                //"type" to if (request.type.value == "n") "nsig" else request.type.value,
-                "type" to request.type.value,
-                "challenges" to request.input.challenges
-            )
-        }
+        val jsonRequests = toJsonRequests(requests)
         val data = if (preprocessed) {
             mapOf(
                 "type" to "preprocessed",
