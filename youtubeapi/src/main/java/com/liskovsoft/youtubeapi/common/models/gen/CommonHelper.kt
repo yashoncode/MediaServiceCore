@@ -197,9 +197,12 @@ internal fun TileItem.getPercentWatched() = header?.tileHeaderRenderer?.thumbnai
 internal fun TileItem.getStartTimeSeconds() = onSelectCommand?.getStartTimeSeconds()
 internal fun TileItem.getUserName() = null
 internal fun TileItem.getPublishedTime() = null
+// MEETUBE(meetube#470): channel, views and date now come as items of one line with blank spacers between
+// them (the TV app draws the gap), which read "Channel   7.1M   2y ago" on a card. Every item gets the dot.
 internal fun TileItem.getViewCountText() =
-    YouTubeHelper.createInfo(*metadata?.tileMetadataRenderer?.lines?.map {
-        ServiceHelper.combineItems(" ", *it?.lineRenderer?.items?.map { it?.lineItemRenderer?.text }?.toTypedArray() ?: emptyArray())
+    YouTubeHelper.createInfo(*metadata?.tileMetadataRenderer?.lines?.flatMap { line ->
+        line?.lineRenderer?.items?.mapNotNull { it?.lineItemRenderer?.text?.toString()?.takeIf { it.trim(' ', ' ', '•', '·').isNotEmpty() } }
+            ?: emptyList()
     }?.toTypedArray() ?: emptyArray())
 internal fun TileItem.getUpcomingEventText() = null
 internal fun TileItem.getThumbnails() = header?.tileHeaderRenderer?.thumbnail ?: header?.trackTileHeaderRenderer?.thumbnail

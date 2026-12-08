@@ -99,6 +99,11 @@ internal class PoTokenWebView4 private constructor(
         // so that we can run async functions and get back the result
         webView.addJavascriptInterface(this, JS_INTERFACE)
 
+        webView.dropOnRendererGone { // MEETUBE(meetube#461)
+            expirationMs = 0 // the provider builds a new one
+            onInitializationErrorCloseAndCancel(PoTokenException("WebView renderer gone"))
+        }
+
         webView.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                 if (m.message().contains("Uncaught")) {

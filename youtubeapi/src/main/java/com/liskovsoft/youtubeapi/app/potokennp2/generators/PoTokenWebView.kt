@@ -38,6 +38,7 @@ internal class PoTokenWebView private constructor(
     private val webView = WebView(context)
     private val poTokenEmitters = mutableListOf<Pair<String, (String) -> Unit>>()
     private var expirationMs: Long = -1
+    private var closed = false
     // NEWTUBE(pot-wv4): GenerateIT's TTL, for the web-pot-session line
     @Volatile
     private var ttlSecs: Long = -1
@@ -59,6 +60,18 @@ internal class PoTokenWebView private constructor(
 
         // so that we can run async functions and get back the result
         webView.addJavascriptInterface(this, JS_INTERFACE)
+
+        webView.dropOnRendererGone {
+            expirationMs = 0 // the provider builds a new one
+            initError = PoTokenException("WebView renderer gone")
+            popAllPoTokenEmitters()
+            try {
+                close()
+            } catch (e: Exception) {
+                Log.e(TAG, "close() failed: ${e.javaClass.simpleName}")
+            }
+            onInitDone()
+        }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
@@ -380,6 +393,9 @@ internal class PoTokenWebView private constructor(
      */
     @MainThread
     override fun close() {
+        if (closed) return // MEETUBE(meetube#461): a dead renderer closes it before the provider does
+        closed = true
+
         webView.clearHistory()
         // clears RAM cache and disk cache (globally for all WebViews)
         webView.clearCache(true)

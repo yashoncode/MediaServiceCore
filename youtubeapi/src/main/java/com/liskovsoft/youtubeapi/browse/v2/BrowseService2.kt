@@ -473,6 +473,9 @@ internal open class BrowseService2 {
         if (channelId == null || params != null) {
             return getChannelTV(channelId, params) ?: getChannelWeb(channelId)?.let { Pair(it, null) }
         }
+        if (BrowseServiceGates.youTubeChannelTabs) {
+            getChannelWeb(channelId, tabsOnly = true)?.let { return Pair(it, null) }
+        }
         // MEETUBE(members only): the TV client leaves members-only uploads out of a channel's Videos; WEB lists
         // them (marked Members only), so its first page is asked for alongside and stands in for that row.
         return runBlocking {
@@ -501,7 +504,10 @@ internal open class BrowseService2 {
         return Pair(list.toMutableList().also { it[index] = web }, rows.second)
     }
 
-    private fun getChannelWeb(channelId: String?, auth: Boolean = false): List<MediaGroup?>? {
+    /**
+     * @param tabsOnly MEETUBE(meetube#470): YouTube's tabs in YouTube's order, without the Home tab's shelves
+     */
+    private fun getChannelWeb(channelId: String?, auth: Boolean = false, tabsOnly: Boolean = false): List<MediaGroup?>? {
         if (channelId == null) {
             return null
         }
@@ -518,7 +524,7 @@ internal open class BrowseService2 {
         var shortTab: MediaGroup? = null
 
         homeResult?.let { it.getTabs()?.drop(1)?.forEach { // skip first tab - Home (repeats Videos)
-            if (it?.title?.contains("Shorts") == true) { // move Shorts tab lower
+            if (!tabsOnly && it?.title?.contains("Shorts") == true) { // move Shorts tab lower
                 shortTab = TabMediaGroup(it, channelOptions)
                 return@forEach
             }
@@ -527,6 +533,10 @@ internal open class BrowseService2 {
                 result.add(TabMediaGroup(it, channelOptions)) } }
 
         shortTab?.let { result.add(it) } // move Shorts tab lower
+
+        if (tabsOnly && result.isNotEmpty()) {
+            return result
+        }
 
         homeResult?.let { it.getNestedShelves()?.forEach {
             val title = it?.getTitle()
