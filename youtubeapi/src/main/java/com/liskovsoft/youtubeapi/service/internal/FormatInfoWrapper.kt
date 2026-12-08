@@ -15,6 +15,9 @@ import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService
 internal object FormatInfoWrapper {
     private enum class ProviderType { INNERTUBE, LEGACY }
     private var mCachedFormatInfo: MediaItemFormatInfo? = null
+    // MEETUBE: the one cached before it. The TV player fetches the next short ahead of time, and a single slot let
+    // that fetch evict the short still playing, so a reload of it (back from Home, an error fix) went to the network.
+    private var mPrevCachedFormatInfo: MediaItemFormatInfo? = null
     private val mInnertubeProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
         { client, videoId, clickTrackingParams -> getFormatInfoInnertube(client, videoId, clickTrackingParams) }
     private val mLegacyProvider: (AppClient, String, String?) -> MediaItemFormatInfo? =
@@ -92,6 +95,7 @@ internal object FormatInfoWrapper {
     @JvmStatic
     fun invalidateCache() {
         mCachedFormatInfo = null
+        mPrevCachedFormatInfo = null
     }
 
     @JvmStatic
@@ -169,10 +173,15 @@ internal object FormatInfoWrapper {
     }
 
     private fun getCachedFormatInfo(videoId: String?): MediaItemFormatInfo? {
-        return mCachedFormatInfo?.takeIf { videoId != null && it.getVideoId() == videoId && it.isCacheActual() }
+        return arrayOf(mCachedFormatInfo, mPrevCachedFormatInfo)
+            .firstOrNull { it != null && videoId != null && it.getVideoId() == videoId && it.isCacheActual() }
     }
 
     private fun setCachedFormatInfo(formatInfo: MediaItemFormatInfo?, clickTrackingParams: String?) {
+        if (mCachedFormatInfo != null && mCachedFormatInfo?.getVideoId() != formatInfo?.getVideoId()) {
+            mPrevCachedFormatInfo = mCachedFormatInfo
+        }
+
         if (formatInfo == null || formatInfo.isUnplayable()) {
             mCachedFormatInfo = null
             return
