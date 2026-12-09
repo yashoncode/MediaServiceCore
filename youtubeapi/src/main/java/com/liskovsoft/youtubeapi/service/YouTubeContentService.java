@@ -251,6 +251,13 @@ class YouTubeContentService implements ContentService {
     }
 
     @Override
+    public MediaGroup getHistory(String query) {
+        checkSigned();
+
+        return getBrowseService2().getHistory(query);
+    }
+
+    @Override
     public Observable<MediaGroup> getHistoryObserve() {
         return RxHelper.fromCallable(this::getHistory);
     }

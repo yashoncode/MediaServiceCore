@@ -18,6 +18,8 @@ public interface ContentService {
      */
     MediaGroup getRecommended();
     MediaGroup getHistory();
+    /** MEETUBE(history search): History searched for {@code query}, as the TV app's own search; continueGroup pages it. */
+    MediaGroup getHistory(String query);
     List<MediaGroup> getHome();
     MediaGroup getSubscribedChannels();
     MediaGroup getSubscribedChannelsByNewContent();

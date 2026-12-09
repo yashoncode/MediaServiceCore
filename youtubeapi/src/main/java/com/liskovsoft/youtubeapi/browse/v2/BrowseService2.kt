@@ -279,6 +279,11 @@ internal open class BrowseService2 {
         return getBrowseGridTV(BrowseApiHelper::getMyHistoryQuery, MediaGroup.TYPE_HISTORY)
     }
 
+    /** MEETUBE(history search): the TV History grid, searched for [query] (the TV client takes "query" on FEhistory). */
+    fun getHistory(query: String?): MediaGroup? {
+        return getBrowseGridTV({ BrowseApiHelper.getMyHistoryQuery(it, query) }, MediaGroup.TYPE_HISTORY)
+    }
+
     private fun getLikedMusicWeb(): MediaGroup? {
         val options = MediaGroupOptions.create(MediaGroup.TYPE_MUSIC)
         val result = mBrowseApi.getBrowseResult(BrowseApiHelper.getLikedMusicQuery(AppClient.WEB))
