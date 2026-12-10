@@ -34,6 +34,9 @@ import com.liskovsoft.youtubeapi.playlist.PlaylistServiceWrapper;
 import com.liskovsoft.youtubeapi.playlistgroups.PlaylistGroupServiceImpl;
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem;
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItemFormatInfo;
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItemStoryboard;
+import com.liskovsoft.youtubeapi.formatbuilders.storyboard.YouTubeStoryParser;
+import com.liskovsoft.youtubeapi.innertube.initialresponse.InitialResponseService;
 import com.liskovsoft.youtubeapi.service.data.YouTubeSponsorSegment;
 import com.liskovsoft.youtubeapi.track.TrackingService;
 import com.liskovsoft.youtubeapi.videoinfo.V2.VideoInfoService;
@@ -496,6 +499,34 @@ public class YouTubeMediaItemService implements MediaItemService {
     @Override
     public Observable<MediaItemStoryboard> getStoryboardObserve(String videoId) {
         return RxHelper.fromCallable(() -> getStoryboard(videoId));
+    }
+
+    /**
+     * MEETUBE(issue #500): the seek preview's storyboard. The player's comes first (its format info
+     * is cached), but the app clients stop at 160x90 frames; the watch page's, which also has
+     * 320x180 ones, follows when it is larger. Not for live: its storyboard is the player's own.
+     */
+    public Observable<MediaItemStoryboard> getPreviewStoryboardObserve(String videoId) {
+        return RxHelper.create(emitter -> {
+            MediaItemFormatInfo format = getFormatInfo(videoId);
+            MediaItemStoryboard board = format != null ? format.createStoryboard() : null;
+            if (board != null) {
+                emitter.onNext(board);
+            }
+            if (format != null && !format.isLive() && (board == null || board.getGroupSize().getWidth() < 320)) {
+                MediaItemStoryboard page = null;
+                try {
+                    String spec = InitialResponseService.getStoryboardSpec(videoId);
+                    page = spec != null && spec.contains("|") ? YouTubeMediaItemStoryboard.from(YouTubeStoryParser.from(spec).extractStory()) : null;
+                } catch (Exception e) {
+                    Log.e(TAG, "Watch page storyboard: %s", e.getMessage());
+                }
+                if (page != null && (board == null || page.getGroupSize().getWidth() > board.getGroupSize().getWidth())) {
+                    emitter.onNext(page);
+                }
+            }
+            emitter.onComplete();
+        });
     }
 
     @Override
