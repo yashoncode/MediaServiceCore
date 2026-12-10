@@ -190,7 +190,10 @@ internal fun TileItem.getSubTitle() = metadata?.tileMetadataRenderer?.lines
 internal fun TileItem.getBadgeText() = header?.tileHeaderRenderer?.thumbnailOverlays
     ?.firstNotNullOfOrNull { it?.thumbnailOverlayTimeStatusRenderer?.text?.getText() }
     ?: header?.trackTileHeaderRenderer?.duration?.getText()
+// MEETUBE: signed-in Home's music video tiles (VEVO) open with a command that carries no video id,
+// only the song's radio, and the tap fell through to the channel. A video tile's contentId is its id.
 internal fun TileItem.getVideoId() = onSelectCommand?.getVideoId()
+    ?: contentId?.takeIf { contentType == "TILE_CONTENT_TYPE_VIDEO" }
 internal fun TileItem.getPlaylistId() = onSelectCommand?.getPlaylistId() ?: getMenu()?.getPlaylistId()
 internal fun TileItem.getPlaylistIndex() = 0
 internal fun TileItem.getPercentWatched() = header?.tileHeaderRenderer?.thumbnailOverlays?.firstNotNullOfOrNull { it?.thumbnailOverlayResumePlaybackRenderer?.percentDurationWatched }
