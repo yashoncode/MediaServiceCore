@@ -170,6 +170,7 @@ internal data class MediaItemFormatInfoImpl(private val playerResult: PlayerResu
     override fun containsSabrFormats() = containsAdaptiveVideoFormats() && getAdaptiveFormats()?.firstOrNull()?.getFormatType() == MediaFormat.FORMAT_TYPE_SABR
 
     override fun containsDashFormats() = containsAdaptiveVideoFormats() && getAdaptiveFormats()?.firstOrNull()?.getFormatType() == MediaFormat.FORMAT_TYPE_DASH
+            && !(_isLive && _startTimeMs == 0L) // upstream 3e82ef20: no DASH manifest for a live stream without a start time
 
     private fun containsAdaptiveVideoFormats() = _containsAdaptiveVideoFormats
 

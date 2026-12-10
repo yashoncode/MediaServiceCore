@@ -277,7 +277,10 @@ public class YouTubeMediaItemFormatInfo implements MediaItemFormatInfo {
 
     @Override
     public boolean containsDashFormats() {
-        return mContainsAdaptiveVideoFormats && mAdaptiveFormats.get(0).getFormatType() == MediaFormat.FORMAT_TYPE_DASH;
+        // Upstream 3e82ef20: a live stream with no start time can't be built into a DASH manifest
+        // (media3 ends it at once); it plays from its manifest url, SABR or HLS instead.
+        return mContainsAdaptiveVideoFormats && mAdaptiveFormats.get(0).getFormatType() == MediaFormat.FORMAT_TYPE_DASH
+                && !(isLive() && getStartTimeMs() == 0);
     }
     
     private boolean containsAdaptiveVideoFormats() {
