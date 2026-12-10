@@ -49,21 +49,19 @@ internal open class BrowseService2 {
         // fall back to the TV topic feeds that serve shelves without any history (same feeds as
         // the Explore sections). FEtrending itself is RETIRED - 400 on every client since
         // YouTube killed the Trending page.
-        if (!YouTubeSignInService.instance().isSigned()) {
-            // NEWTUBE(home-parallel): the topic feeds used to run one after another behind the probe
-            // (5 serial /browse, ~2.75 s before first paint on a fresh install). See AnonymousHome.
-            AnonymousHome.watchAccountChanges()
+        // MEETUBE: signed in too. An account with watch history off gets the same empty Home
+        // (YouTube's own app shows nothing either); the topic feeds fill it like a new visitor's.
+        // NEWTUBE(home-parallel): the topic feeds used to run one after another behind the probe
+        // (5 serial /browse, ~2.75 s before first paint on a fresh install). See AnonymousHome.
+        AnonymousHome.watchAccountChanges()
 
-            return AnonymousHome.resolve(
-                { getBrowseRowsTV(BrowseApiHelper::getHomeQuery, MediaGroup.TYPE_HOME) },
-                listOf(BrowseApiHelper::getMusicQuery, BrowseApiHelper::getGamingQuery,
-                    BrowseApiHelper::getNewsQuery, BrowseApiHelper::getSportsQuery).map { query ->
-                    { getBrowseRowsTV(query, MediaGroup.TYPE_HOME) }
-                }
-            )
-        }
-
-        return getBrowseRowsTV(BrowseApiHelper::getHomeQuery, MediaGroup.TYPE_HOME)
+        return AnonymousHome.resolve(
+            { getBrowseRowsTV(BrowseApiHelper::getHomeQuery, MediaGroup.TYPE_HOME) },
+            listOf(BrowseApiHelper::getMusicQuery, BrowseApiHelper::getGamingQuery,
+                BrowseApiHelper::getNewsQuery, BrowseApiHelper::getSportsQuery).map { query ->
+                { getBrowseRowsTV(query, MediaGroup.TYPE_HOME) }
+            }
+        )
     }
 
     /**
@@ -844,7 +842,8 @@ internal object SubscribedChannelAvatars : SignInService.OnAccountChange {
  *    personalized answer). While it holds, a refresh fires the probe TOGETHER with the topic feeds
  *    instead of in front of them, so the moment watch history personalizes the visitor's home the
  *    next refresh still shows it - at the cost of one extra request, never an extra round trip.
- * Signed-in and non-empty homes take the same single request as before.
+ * Non-empty homes take the same single request as before. Signed-in homes come here too: an
+ * account with watch history off gets the same empty Home.
  */
 internal object AnonymousHome : SignInService.OnAccountChange {
     const val VERDICT_TTL_MS = 30 * 60 * 1_000L
