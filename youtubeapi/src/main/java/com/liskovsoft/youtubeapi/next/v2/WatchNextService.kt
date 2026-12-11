@@ -5,6 +5,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.youtubeapi.app.AppService
+import com.liskovsoft.youtubeapi.common.helpers.AppClient
 import com.liskovsoft.youtubeapi.browse.v1.BrowseApiHelper
 import com.liskovsoft.youtubeapi.channelgroups.ChannelGroupServiceImpl
 import com.liskovsoft.youtubeapi.channelgroups.models.ItemImpl
@@ -17,6 +18,7 @@ import com.liskovsoft.youtubeapi.next.v2.gen.UnlocalizedTitleResult
 import com.liskovsoft.youtubeapi.next.v2.gen.WatchNextResult
 import com.liskovsoft.youtubeapi.next.v2.gen.WatchNextResultContinuation
 import com.liskovsoft.youtubeapi.next.v2.gen.getDislikeCount
+import com.liskovsoft.youtubeapi.next.v2.gen.getHeatmap
 import com.liskovsoft.youtubeapi.next.v2.gen.getLikeCount
 import com.liskovsoft.youtubeapi.next.v2.gen.isEmpty
 import com.liskovsoft.youtubeapi.next.v2.impl.MediaItemMetadataImpl
@@ -89,6 +91,20 @@ internal open class WatchNextService {
                  }
              }
         }
+    }
+
+    /**
+     * MEETUBE: the "most replayed" graph. The TV client isn't sent it, so the mobile site is asked, as a guest.
+     * Videos with few views have none.
+     */
+    fun getHeatmap(videoId: String?): FloatArray? {
+        if (videoId == null) {
+            return null
+        }
+
+        val wrapper = mWatchNextApi.getWatchNextResult(WatchNextApiHelper.getWatchNextQuery(AppClient.MWEB, videoId))
+
+        return RetrofitHelper.get(wrapper, false)?.getHeatmap()
     }
 
     fun getUnlocalizedTitle(videoId: String?): String? {

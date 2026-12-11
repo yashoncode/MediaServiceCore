@@ -1,6 +1,7 @@
 package com.liskovsoft.youtubeapi.next.v2.gen
 
 import com.liskovsoft.youtubeapi.common.models.gen.ItemWrapper
+import com.liskovsoft.youtubeapi.common.models.gen.TextItem
 
 internal data class WatchNextResult(
     val contents: Contents?,
@@ -89,8 +90,20 @@ internal data class WatchNextResult(
         val playerOverlayRenderer: PlayerOverlayRenderer?
     ) {
         data class PlayerOverlayRenderer(
-            val decoratedPlayerBarRenderer: DecoratedPlayerBar?
+            val decoratedPlayerBarRenderer: DecoratedPlayerBar?,
+            val playerDisclosure: PlayerDisclosure?
         ) {
+            /** MEETUBE: the notice over the picture at a video's start: paid promotion, or YouTube's AI label */
+            data class PlayerDisclosure(
+                val paidContentOverlayRenderer: Notice?
+            ) {
+                data class Notice(val text: TextItem?, val navigationEndpoint: Endpoint?)
+                data class Endpoint(val showEngagementPanelEndpoint: Panel?)
+                data class Panel(val engagementPanelExtras: Extras?)
+                data class Extras(val sectionListEngagementPanelExtras: SectionExtras?)
+                data class SectionExtras(val scrollToItemSectionIdentifier: String?)
+            }
+
             data class DecoratedPlayerBar(
                 val decoratedPlayerBarRenderer: DecoratedPlayerBarRenderer?
             ) {
@@ -108,8 +121,15 @@ internal data class WatchNextResult(
                                 val value: Value?
                             ) {
                                 data class Value(
-                                    val chapters: List<ChapterItemWrapper?>?
+                                    val chapters: List<ChapterItemWrapper?>?,
+                                    val heatmap: Heatmap?
                                 )
+
+                                /** MEETUBE: "most replayed". Sent to the mobile web client, not to the TV one */
+                                data class Heatmap(val heatmapRenderer: HeatmapRenderer?)
+                                data class HeatmapRenderer(val heatMarkers: List<HeatMarker?>?)
+                                data class HeatMarker(val heatMarkerRenderer: HeatMarkerRenderer?)
+                                data class HeatMarkerRenderer(val heatMarkerIntensityScoreNormalized: Float?)
                             }
                         }
                     }

@@ -93,4 +93,6 @@ public interface MediaItemService {
     Observable<DeArrowData> getDeArrowDataObserve(List<String> videoIds);
     Observable<DislikeData> getDislikeDataObserve(String videoId);
     Observable<String> getUnlocalizedTitleObserve(String videoId);
+    /** MEETUBE: "most replayed" scores, 0..1 over equal parts of the video; nothing for videos without them */
+    Observable<float[]> getHeatmapObserve(String videoId);
 }

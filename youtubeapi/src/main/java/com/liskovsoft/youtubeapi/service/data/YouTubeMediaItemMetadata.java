@@ -325,4 +325,9 @@ public class YouTubeMediaItemMetadata implements MediaItemMetadata {
     public String getBadgeText() {
         return null;
     }
+
+    @Override
+    public String getAiLabel() {
+        return null;
+    }
 }

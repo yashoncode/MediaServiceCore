@@ -34,4 +34,6 @@ public interface MediaItemMetadata {
     List<NotificationState> getNotificationStates();
     long getDurationMs();
     String getBadgeText();
+    /** MEETUBE: YouTube's AI label ("AI"), or null */
+    String getAiLabel();
 }

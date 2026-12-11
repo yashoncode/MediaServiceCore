@@ -52,6 +52,16 @@ internal fun WatchNextResult.getChapters() = getPlayerOverlays()?.decoratedPlaye
     ?: engagementPanels?.firstNotNullOfOrNull { it?.engagementPanelSectionListRenderer?.content?.macroMarkersListRenderer?.contents }
     ?: frameworkUpdates?.entityBatchUpdate?.mutations
         ?.firstNotNullOfOrNull { it?.payload?.macroMarkersListEntity?.markersList?.takeIf { it.markerType == MARKER_TYPE_CHAPTERS }?.markers }
+// MEETUBE: the AI label names the same notice as paid promotion does; only it opens "How this was made"
+internal fun WatchNextResult.getAiLabel() = getPlayerOverlays()?.playerDisclosure?.paidContentOverlayRenderer
+    ?.takeIf { it.navigationEndpoint?.showEngagementPanelEndpoint?.engagementPanelExtras?.sectionListEngagementPanelExtras
+        ?.scrollToItemSectionIdentifier == "how-this-was-made-section-item-section" }
+    ?.text?.getText()
+// MEETUBE: 100 scores, 0 (least replayed) to 1 (most), each for an equal part of the video
+internal fun WatchNextResult.getHeatmap(): FloatArray? = getPlayerOverlays()?.decoratedPlayerBarRenderer?.decoratedPlayerBarRenderer
+    ?.playerBar?.multiMarkersPlayerBarRenderer?.markersMap?.firstNotNullOfOrNull { it?.value?.heatmap?.heatmapRenderer?.heatMarkers }
+    ?.map { it?.heatMarkerRenderer?.heatMarkerIntensityScoreNormalized ?: 0f }
+    ?.toFloatArray()
 internal fun WatchNextResult.getCommentPanel() = engagementPanels?.firstOrNull { it?.isCommentsSection() == true }
 internal fun WatchNextResult.getDescriptionPanel() = engagementPanels?.firstOrNull { it?.isDescriptionSection() == true }
 internal fun WatchNextResult.getCollaboratorPanel() = engagementPanels?.firstOrNull { it?.isCollaboratorSection() == true }

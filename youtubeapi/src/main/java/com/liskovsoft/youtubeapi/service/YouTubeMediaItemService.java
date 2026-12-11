@@ -499,6 +499,11 @@ public class YouTubeMediaItemService implements MediaItemService {
     }
 
     @Override
+    public Observable<float[]> getHeatmapObserve(String videoId) {
+        return RxHelper.fromCallable(() -> getWatchNextService().getHeatmap(videoId));
+    }
+
+    @Override
     public Observable<String> getUnlocalizedTitleObserve(String videoId) {
         return RxHelper.fromCallable(() -> getWatchNextService().getUnlocalizedTitle(videoId));
     }

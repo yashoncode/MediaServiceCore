@@ -167,6 +167,8 @@ internal data class MediaItemMetadataImpl(private val watchNextResult: WatchNext
         }
     }
 
+    override fun getAiLabel() = watchNextResult.getAiLabel()
+
     private val chapterList by lazy {
         watchNextResult.getChapters()?.map {
             object: ChapterItem {
