@@ -10,6 +10,12 @@ class LiveChatAllMessagesTest {
             LiveChatApiParams.allMessages("0ofMyAMWGgAwAYIBDAgEGAAgACgBMAA4AKgBAQ%3D%3D"))
     }
 
+    @Test fun keepsTheKeyUrlSafe() {
+        // A TV /next key: plain base64's + and / in the answer were refused with a 400.
+        assertEquals("0ofMyAOKARpkQ2lrcUp3b1lWVU5SYmpaNldWUmxRbXBSTFZWc1ZtRjFRM2xYWDE5bkVndE1kRmhwVGpOcE5HSXhOQm9hNnFqZHVRRVVDZ3RNZEZocFRqTnBOR0l4Tk9JQkJCb0NDQVVnQVRBQTABggEMCAEYAiAAKAAwADgAiAEBoAG_28Sj_sqYA6gBALIBAA%3D%3D",
+            LiveChatApiParams.allMessages("0ofMyAOKARpkQ2lrcUp3b1lWVU5SYmpaNldWUmxRbXBSTFZWc1ZtRjFRM2xYWDE5bkVndE1kRmhwVGpOcE5HSXhOQm9hNnFqZHVRRVVDZ3RNZEZocFRqTnBOR0l4Tk9JQkJCb0NDQVVnQVRBQTABggEMCAQYAiAAKAAwADgAiAEBoAG_28Sj_sqYA6gBALIBAA%3D%3D"))
+    }
+
     @Test fun leavesOtherKeysAlone() {
         assertEquals("0ofMyAMWGgAwAYIBDAgBGAAgACgBMAA4AKgBAQ%3D%3D",
             LiveChatApiParams.allMessages("0ofMyAMWGgAwAYIBDAgBGAAgACgBMAA4AKgBAQ%3D%3D"))

@@ -5,6 +5,7 @@ import com.liskovsoft.sharedutils.mylogger.Log
 import com.liskovsoft.youtubeapi.chat.gen.LiveChatResult
 import com.liskovsoft.youtubeapi.chat.gen.getActions
 import com.liskovsoft.youtubeapi.chat.gen.getContinuation
+import com.liskovsoft.youtubeapi.chat.gen.getViewers
 import com.liskovsoft.youtubeapi.chat.impl.ChatItemImpl
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper
 import java.io.InterruptedIOException
@@ -21,9 +22,11 @@ internal object LiveChatServiceInt {
     // Upper bound for one sleep slice, so a stop signal that can't interrupt the thread is still
     // noticed within half a second.
     private const val SLEEP_SLICE_MS = 500L
+    // The web client says 10 s, as YouTube's page is also told of new messages by push. We only poll.
+    private const val MAX_POLL_MS = 2_500
 
     fun openLiveChat(chatKey: String, onChatItem: OnChatItem) {
-        openLiveChat(chatKey, onChatItem) { false }
+        openLiveChat(chatKey, onChatItem, StopSignal { false })
     }
 
     /**
@@ -34,11 +37,11 @@ internal object LiveChatServiceInt {
      * as the chat stayed open, and after dispose too (the interrupted read came back wrapped as well).
      * Errors now back off 1 s -> 30 s, reset by the first poll that yields a continuation.
      */
-    fun openLiveChat(chatKey: String, onChatItem: OnChatItem, stopSignal: StopSignal) {
+    fun openLiveChat(chatKey: String, onChatItem: OnChatItem, stopSignal: StopSignal, allMessages: Boolean = true) {
         val backoff = LiveChatBackoff()
 
         runReconnectLoop(stopSignal, backoff, Sleeper { delayMs, signal -> sleepUnlessStopped(delayMs, signal) }) {
-            openLiveChatInt(chatKey, onChatItem, stopSignal, backoff)
+            openLiveChatInt(chatKey, onChatItem, stopSignal, backoff, allMessages)
         }
     }
 
@@ -117,10 +120,16 @@ internal object LiveChatServiceInt {
         return false
     }
 
-    private fun openLiveChatInt(chatKey: String, onChatItem: OnChatItem, stopSignal: StopSignal, backoff: LiveChatBackoff): Int {
-        // Every message, not Top chat's pick (later continuations keep the chosen view).
-        val allKey = LiveChatApiParams.allMessages(chatKey)
-        var continuationKey: String? = allKey
+    private fun openLiveChatInt(chatKey: String, onChatItem: OnChatItem, stopSignal: StopSignal, backoff: LiveChatBackoff,
+                                allMessages: Boolean): Int {
+        // Every message, or Top chat's pick (later continuations keep the chosen view).
+        val viewKey = if (allMessages) LiveChatApiParams.allMessages(chatKey) else chatKey
+        // The web client has everything, but is asked signed out: a members-only chat falls back to
+        // the TV one. A stream that refuses the All view (400, or no continuation) used to be
+        // retried forever: last comes the Top chat key YouTube gave us.
+        val sources = listOf(true to viewKey, false to viewKey, false to chatKey).distinct()
+        var web = true
+        var continuationKey: String? = viewKey
         var timeoutMs: Int?
         var goodPolls = 0
 
@@ -129,18 +138,21 @@ internal object LiveChatServiceInt {
                 break
             }
 
-            val chatResult = if (goodPolls == 0 && continuationKey == allKey && allKey != chatKey) {
-                // A stream that refuses the Live chat view (400, or no continuation) used to be
-                // retried forever: fall back to the Top chat key YouTube gave us.
-                val all = runCatching { getLiveChatResult(allKey) }.getOrNull()
-                if (all?.getContinuation()?.continuation.isNullOrEmpty()) {
-                    logNetPath("chat-all-rejected fallback=top")
-                    getLiveChatResult(chatKey)
-                } else all
-            } else getLiveChatResult(continuationKey)
+            val chatResult = if (goodPolls == 0) {
+                var result: LiveChatResult? = null
+                for ((index, source) in sources.withIndex()) {
+                    if (stopSignal.isStopped()) return goodPolls
+                    web = source.first
+                    result = if (index == sources.lastIndex) getLiveChatResult(source.second, web)
+                        else runCatching { getLiveChatResult(source.second, web) }.getOrNull()
+                    if (!result?.getContinuation()?.continuation.isNullOrEmpty()) break
+                    logNetPath("chat-rejected web=$web all=${source.second != chatKey}")
+                }
+                result
+            } else getLiveChatResult(continuationKey, web)
             val continuation = chatResult?.getContinuation()
             continuationKey = continuation?.continuation
-            timeoutMs = continuation?.timeoutMs
+            timeoutMs = continuation?.timeoutMs?.let { min(it, MAX_POLL_MS) }
 
             if (!continuationKey.isNullOrEmpty()) {
                 goodPolls++
@@ -150,7 +162,7 @@ internal object LiveChatServiceInt {
             }
 
             val actions = chatResult?.getActions()
-            // Only text messages: deletes, placeholders and the like have no renderer and came out as blank rows.
+            // Deletes, placeholders and the like have no renderer we know and came out as blank rows.
             actions?.forEach { it?.let { ChatItemImpl(it).takeIf { item -> item.id != null }?.let(onChatItem::onChatItem) } }
 
             if (timeoutMs != null && !sleepUnlessStopped(timeoutMs.toLong(), stopSignal)) {
@@ -161,11 +173,16 @@ internal object LiveChatServiceInt {
         return goodPolls
     }
 
-    private fun getLiveChatResult(chatKey: String): LiveChatResult? {
-        val chatQuery = LiveChatApiParams.getLiveChatQuery(chatKey)
-        val wrapper = mApi.getLiveChat(chatQuery)
-        return RetrofitHelper.get(wrapper)
+    private fun getLiveChatResult(chatKey: String, web: Boolean): LiveChatResult? {
+        if (web) { // never with the TV sign-in: the web client refuses its token
+            return RetrofitHelper.get(mApi.getLiveChat(LiveChatApiParams.getLiveChatQueryWeb(chatKey)), false)
+        }
+        return RetrofitHelper.get(mApi.getLiveChat(LiveChatApiParams.getLiveChatQuery(chatKey)))
     }
+
+    /** "29K", or null when YouTube doesn't say. */
+    fun getViewers(videoId: String): String? =
+        RetrofitHelper.get(mApi.getUpdatedMetadata(LiveChatApiParams.getViewersQuery(videoId)), false)?.getViewers()
 
     /**
      * Sleeps in short slices so a disposal is honoured even when the thread isn't interrupted.

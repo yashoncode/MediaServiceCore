@@ -11,6 +11,15 @@ internal object LiveChatApiParams {
         return PostDataHelper.createQueryTV(chatData)
     }
 
+    /** The web client's answer: Super Chats, members, gifts, badges and pins, which the TV one leaves out. */
+    fun getLiveChatQueryWeb(chatKey: String): String {
+        return PostDataHelper.createQueryWeb(String.format("\"continuation\":\"%s\"", chatKey))
+    }
+
+    fun getViewersQuery(videoId: String): String {
+        return PostDataHelper.createQueryWeb(String.format("\"videoId\":\"%s\"", videoId))
+    }
+
     /**
      * The same chat as "Live chat" (every message) instead of "Top chat" (filtered: a busy chat
      * hides most messages, the viewer's own included). YouTube's two continuations differ only in
@@ -24,7 +33,8 @@ internal object LiveChatApiParams {
             if (bytes[i] == 0x82.toByte() && bytes[i + 1] == 0x01.toByte()
                 && bytes[i + 3] == 0x08.toByte() && bytes[i + 4] == 0x04.toByte()) {
                 bytes[i + 4] = 0x01
-                return bytes.toByteString().base64().replace("=", "%3D")
+                // base64Url, as YouTube writes it: plain base64's + and / are a 400.
+                return bytes.toByteString().base64Url().replace("=", "%3D")
             }
         }
         return chatKey
