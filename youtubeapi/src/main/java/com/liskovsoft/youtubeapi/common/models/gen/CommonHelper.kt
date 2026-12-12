@@ -226,7 +226,11 @@ internal fun TileItem.getContentType() = contentType
 internal fun TileItem.getRichTextTileText() = header?.richTextTileHeaderRenderer?.textContent?.get(0)?.getText()
 internal fun TileItem.getContinuationToken() = onSelectCommand?.getContinuations()?.getContinuationToken()
 internal fun TileItem.isUpcoming() = BADGE_STYLE_UPCOMING == getBadgeStyle()
-internal fun TileItem.isMovie() = STATUS_STYLE_MOVIE == getStatusStyle() && getVideoId() == null // a movie has browseId instead of videoId
+// MEETUBE(paid movies): the TV answer now taps a movie through a watchEndpoint like any video, so "no video id" no
+// longer finds them (Home, Up next and autoplay listed paid films that open "requires payment"). What still tells
+// them apart from a fundraiser video, which wears the same badge: the badge line of a movie holds only badges
+// (Buy or rent + age rating), while a video's goes on with its views and age.
+internal fun TileItem.isMovie() = STATUS_STYLE_MOVIE == getStatusStyle() && (onSelectCommand?.getVideoId() == null || !hasTextOnStatusLine())
 // MEETUBE(shorts): History's Shorts are plain tiles with no Shorts badge or style; their tap opens the reel player.
 internal fun TileItem.isShorts() = BADGE_STYLE_SHORTS == getBadgeStyle() || TILE_STYLE_SHORTS == getTileStyle()
         || onSelectCommand?.reelWatchEndpoint != null
@@ -237,6 +241,9 @@ private fun TileItem.getMenu() = menu ?: getShowMenuCommand()?.menu
 private fun TileItem.getTileStyle() = style
 private fun TileItem.getBadgeStyle() = header?.getBadgeStyle()
 private fun TileItem.getStatusStyle() = metadata?.getStatusStyle()
+private fun TileItem.hasTextOnStatusLine() = metadata?.tileMetadataRenderer?.lines?.firstOrNull { line ->
+    line?.lineRenderer?.items?.any { it?.lineItemRenderer?.badge?.metadataBadgeRenderer?.style == STATUS_STYLE_MOVIE } == true
+}?.lineRenderer?.items?.any { it?.lineItemRenderer?.text != null } == true
 private fun TileItem.getShowMenuCommand() = onLongPressCommand?.showMenuCommand
 
 ////////////
