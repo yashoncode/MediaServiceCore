@@ -627,7 +627,7 @@ internal open class BrowseService2 {
      * off, or any failure) leaves Home to the TV path.
      */
     private fun getHomeWeb(): Pair<List<MediaGroup?>?, String?>? {
-        if (!BrowseServiceGates.webHome) {
+        if (!useWebHome()) {
             mHomeChips = null
             return null
         }
@@ -648,7 +648,7 @@ internal open class BrowseService2 {
      * group whose key opens that chip's feed; [continueGroup] pages it through the web sign-in.
      */
     fun getHomeChips(): List<MediaGroup?>? {
-        if (!BrowseServiceGates.webHome) {
+        if (!useWebHome()) {
             return emptyList() // TV Home: its topic chips stay
         }
         if (mHomeChips == null) {
@@ -679,6 +679,12 @@ internal open class BrowseService2 {
         android.util.Log.d("NetPath", "web-home page items=${items?.size ?: 0} mixes=${(items?.size ?: 0) - (videos?.size ?: 0)} sections=${sections?.size ?: 0} next=${next != null}")
         return if (groups.isEmpty()) null else Pair(groups, next?.let { WEB_HOME_KEY + it })
     }
+
+    /**
+     * The web session outlives the main account: with "no account" picked it still had the cookies,
+     * so Home stayed the signed-in feed. Web Home only goes with a main account.
+     */
+    private fun useWebHome() = BrowseServiceGates.webHome && YouTubeSignInService.instance().isSigned()
 
     @Volatile
     private var mHomeChips: List<MediaGroup?>? = null
