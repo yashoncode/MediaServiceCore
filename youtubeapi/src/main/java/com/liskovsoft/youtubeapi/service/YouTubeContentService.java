@@ -639,15 +639,20 @@ class YouTubeContentService implements ContentService {
     }
 
     @Nullable
-    private List<MediaGroup> getChannelSortingOptions(String channelId) {
+    private List<MediaGroup> getChannelSortingOptions(String channelId, boolean shorts) {
         checkSigned();
 
-        return getBrowseService2().getChannelSortingOptions(channelId);
+        return getBrowseService2().getChannelSortingOptions(channelId, shorts);
     }
 
     @Override
     public Observable<List<MediaGroup>> getChannelSortingOptionsObserve(String channelId) {
-        return RxHelper.fromCallable(() -> getChannelSortingOptions(channelId));
+        return getChannelSortingOptionsObserve(channelId, false);
+    }
+
+    @Override
+    public Observable<List<MediaGroup>> getChannelSortingOptionsObserve(String channelId, boolean shorts) {
+        return RxHelper.fromCallable(() -> getChannelSortingOptions(channelId, shorts));
     }
 
     @Override
@@ -1026,6 +1031,11 @@ class YouTubeContentService implements ContentService {
                         mediaGroup
                 );
         }
+    }
+
+    @Override
+    public Observable<List<MediaGroup>> getHomeChipsObserve() {
+        return RxHelper.fromCallable(() -> getBrowseService2().getHomeChips());
     }
 
     @Override

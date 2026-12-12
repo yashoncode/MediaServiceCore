@@ -32,6 +32,21 @@ internal data class BrowseMediaGroup(
     override fun getTitleInt(): String? = browseResult.getTitle()
 }
 
+/**
+ * MEETUBE(web-home): one page of the web Home feed, which pages on as a section list (no key of its
+ * own), or of one of its chips' feeds, which pages per group, through the web sign-in (BrowseService2).
+ */
+internal data class WebHomeMediaGroup(
+    private val items: List<ItemWrapper?>?,
+    private val options: MediaGroupOptions,
+    private val next: String? = null,
+    private val chipTitle: String? = null
+): BaseMediaGroup(options) {
+    override fun getItemWrappersInt(): List<ItemWrapper?>? = items
+    override fun getNextPageKeyInt(): String? = next
+    override fun getTitleInt(): String? = chipTitle
+}
+
 internal data class BrowseMediaGroupTV(
     private val browseResult: BrowseResultTV,
     private val options: MediaGroupOptions,

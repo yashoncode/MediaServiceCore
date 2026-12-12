@@ -82,6 +82,10 @@ public interface ContentService {
     Observable<List<MediaGroup>> getChannelObserve(MediaItem item);
     Observable<List<MediaGroup>> getChannelSortingOptionsObserve(String channelId);
     Observable<List<MediaGroup>> getChannelSortingOptionsObserve(MediaItem item);
+    /** MEETUBE(shorts sort): the Shorts tab's own Latest / Popular / Oldest when {@code shorts}. */
+    default Observable<List<MediaGroup>> getChannelSortingOptionsObserve(String channelId, boolean shorts) {
+        return getChannelSortingOptionsObserve(channelId);
+    }
     Observable<MediaGroup> getChannelSearchObserve(String channelId, String query);
     Observable<List<MediaGroup>> getPlaylistRowsObserve();
     Observable<MediaGroup> getPlaylistsObserve();
@@ -94,5 +98,7 @@ public interface ContentService {
      * NOTE: returns unnamed group
      */
     Observable<MediaGroup> getGroupObserve(String reloadPageKey);
+    /** MEETUBE(web-home): YouTube's own chips over the web Home; each group's key opens its feed (continueGroupObserve). */
+    Observable<List<MediaGroup>> getHomeChipsObserve();
     Observable<MediaGroup> continueGroupObserve(MediaGroup mediaGroup);
 }

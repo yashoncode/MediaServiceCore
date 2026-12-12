@@ -16,6 +16,9 @@ import com.liskovsoft.youtubeapi.next.v2.gen.getItems
 import com.liskovsoft.youtubeapi.next.v2.gen.getContinuationToken
 import com.liskovsoft.youtubeapi.next.v2.gen.getShelves
 import com.liskovsoft.youtubeapi.service.YouTubeSignInService
+import com.liskovsoft.youtubeapi.web.WebSession
+import com.google.gson.Gson
+import org.json.JSONObject
 import com.liskovsoft.mediaserviceinterfaces.SignInService
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +27,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+
+private const val WEB_HOME_KEY = "web-home:"
 
 internal open class BrowseService2 {
     private val mBrowseApi = RetrofitHelper.create(BrowseApi::class.java)
@@ -54,6 +59,8 @@ internal open class BrowseService2 {
         // NEWTUBE(home-parallel): the topic feeds used to run one after another behind the probe
         // (5 serial /browse, ~2.75 s before first paint on a fresh install). See AnonymousHome.
         AnonymousHome.watchAccountChanges()
+
+        getHomeWeb()?.let { return it }
 
         return AnonymousHome.resolve(
             { getBrowseRowsTV(BrowseApiHelper::getHomeQuery, MediaGroup.TYPE_HOME) },
@@ -452,20 +459,21 @@ internal open class BrowseService2 {
     /**
      * Latest, Popular, Oldest
      */
-    fun getChannelSortingOptions(channelId: String?): List<MediaGroup?>? {
-        return getChannelSortingOptionsWeb(channelId)
+    fun getChannelSortingOptions(channelId: String?, shorts: Boolean = false): List<MediaGroup?>? {
+        return getChannelSortingOptionsWeb(channelId, shorts = shorts)
     }
 
     /**
-     * Latest, Popular, Oldest
+     * Latest, Popular, Oldest, of the Videos tab or, MEETUBE(shorts sort), the Shorts tab
      */
-    private fun getChannelSortingOptionsWeb(channelId: String?, auth: Boolean = false): List<MediaGroup?>? {
+    private fun getChannelSortingOptionsWeb(channelId: String?, auth: Boolean = false, shorts: Boolean = false): List<MediaGroup?>? {
         if (channelId == null) {
             return null
         }
 
         val options = MediaGroupOptions.create(MediaGroup.TYPE_CHANNEL_UPLOADS)
-        val videos = mBrowseApi.getBrowseResult(BrowseApiHelper.getChannelVideosQuery(AppClient.WEB, channelId))
+        val videos = mBrowseApi.getBrowseResult(if (shorts) BrowseApiHelper.getChannelShortsQuery(AppClient.WEB, channelId)
+            else BrowseApiHelper.getChannelVideosQuery(AppClient.WEB, channelId))
 
         return RetrofitHelper.get(videos, auth)?.let {
             it.getChips()?.mapNotNull { if (it != null) ChipMediaGroup(it, options) else null }
@@ -587,6 +595,7 @@ internal open class BrowseService2 {
             is ShelfSectionMediaGroup -> continueGroupTV(group)
             is BrowseMediaGroupTV, is MergedMediaGroup -> continueGroupTV(group)
             is WatchNexContinuationMediaGroup -> continueGroupTV(group)
+            is WebHomeMediaGroup -> continueChipWeb(group)
             else -> continueGroupWeb(group)?.firstOrNull()
         }
     }
@@ -602,7 +611,88 @@ internal open class BrowseService2 {
     }
 
     fun continueSectionList(nextPageKey: String?, groupType: Int): Pair<List<MediaGroup?>?, String?>? {
+        if (nextPageKey?.startsWith(WEB_HOME_KEY) == true) {
+            return continueHomeWeb(nextPageKey.removePrefix(WEB_HOME_KEY))
+        }
         return continueSectionListTV(nextPageKey, groupType)
+    }
+
+    /**
+     * MEETUBE(web-home): signed in, Home is the account's web feed (FEwhat_to_watch), the one the
+     * YouTube app ranks, instead of the TV Home's few fixed shelves, which came back much the same
+     * on every load. It goes through the web sign-in: InnerTube refuses the TV token on WEB
+     * (AppClient). Its pages go on as a section list, keyed [WEB_HOME_KEY], so the paced Home walk
+     * and the Shorts walk page it like the TV Home; its groups carry no key of their own, or the
+     * grid would page them a second time, without the sign-in. Null (an empty feed with history
+     * off, or any failure) leaves Home to the TV path.
+     */
+    private fun getHomeWeb(): Pair<List<MediaGroup?>?, String?>? {
+        if (!BrowseServiceGates.webHome) {
+            mHomeChips = null
+            return null
+        }
+        val result = webBrowse(JSONObject().put("browseId", "FEwhat_to_watch"), BrowseResult::class.java) ?: return null
+        val options = MediaGroupOptions.create(MediaGroup.TYPE_HOME)
+        // The first chip is "All", the feed itself
+        mHomeChips = result.getChips()?.drop(1)?.mapNotNull { chip ->
+            val token = chip?.getContinuationToken()
+            val title = chip?.getTitle()
+            if (token != null && title != null) WebHomeMediaGroup(null, options, token, title) else null
+        }
+        return webHomePage(result.getItems(), result.getSections(), result.getContinuationToken())
+    }
+
+    /**
+     * MEETUBE(web-home): YouTube's own chips over the account's web Home (topics, Mixes, Podcasts,
+     * "New to you"...), from the last Home load, or a load of its own before any. Each is an empty
+     * group whose key opens that chip's feed; [continueGroup] pages it through the web sign-in.
+     */
+    fun getHomeChips(): List<MediaGroup?>? {
+        if (!BrowseServiceGates.webHome) {
+            return emptyList() // TV Home: its topic chips stay
+        }
+        if (mHomeChips == null) {
+            getHomeWeb()
+        }
+        return mHomeChips
+    }
+
+    private fun continueChipWeb(group: WebHomeMediaGroup): MediaGroup? {
+        val token = group.nextPageKey ?: return null
+        val result = webBrowse(JSONObject().put("continuation", token), ContinuationResult::class.java) ?: return null
+        return WebHomeMediaGroup(result.getItems(), MediaGroupOptions.create(group.type), result.getContinuationToken(), group.title)
+    }
+
+    private fun continueHomeWeb(token: String): Pair<List<MediaGroup?>?, String?>? {
+        val result = webBrowse(JSONObject().put("continuation", token), ContinuationResult::class.java) ?: return null
+        return webHomePage(result.getItems(), result.getSections(), result.getContinuationToken())
+    }
+
+    private fun webHomePage(items: List<ItemWrapper?>?, sections: List<RichSectionRenderer?>?, next: String?): Pair<List<MediaGroup?>?, String?>? {
+        val options = MediaGroupOptions.create(MediaGroup.TYPE_HOME)
+        // The web feed fills up with "Mix - ..." radio tiles (RD playlists), far more than the
+        // YouTube app's Home shows; they stay one tap away under YouTube's own Mixes chip.
+        val videos = items?.filterNot { it?.getPlaylistId()?.startsWith("RD") == true }
+        val groups = mutableListOf<MediaGroup?>(WebHomeMediaGroup(videos, options))
+        sections?.forEach { if (it != null) groups.add(RichSectionMediaGroup(it, options)) }
+        groups.removeAll { it == null || it.isEmpty }
+        android.util.Log.d("NetPath", "web-home page items=${items?.size ?: 0} mixes=${(items?.size ?: 0) - (videos?.size ?: 0)} sections=${sections?.size ?: 0} next=${next != null}")
+        return if (groups.isEmpty()) null else Pair(groups, next?.let { WEB_HOME_KEY + it })
+    }
+
+    @Volatile
+    private var mHomeChips: List<MediaGroup?>? = null
+
+    private fun <T> webBrowse(body: JSONObject, type: Class<T>): T? {
+        if (!WebSession.isSignedIn()) {
+            return null
+        }
+        return try {
+            Gson().fromJson(WebSession.post("browse", body).toString(), type)
+        } catch (e: Exception) {
+            android.util.Log.d("NetPath", "web-home failed " + e.javaClass.simpleName)
+            null
+        }
     }
 
     private fun continueSectionListTV(nextPageKey: String?, groupType: Int): Pair<List<MediaGroup?>?, String?>? {

@@ -36,6 +36,14 @@ object BrowseServiceGates {
     @Volatile
     var youTubeChannelTabs: Boolean = false
 
+    /**
+     * MEETUBE(web-home): signed in, Home is the web feed YouTube ranks for the account (with its
+     * chips); off, the TV Home's shelves.
+     */
+    @JvmStatic
+    @Volatile
+    var webHome: Boolean = false
+
     fun interface SectionListPacer {
         /**
          * Blocks the walking thread until page [nextPage] (2 = the first continuation) of a
