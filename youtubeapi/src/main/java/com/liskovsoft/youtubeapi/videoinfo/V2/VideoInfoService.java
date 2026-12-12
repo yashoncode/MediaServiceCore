@@ -4282,7 +4282,13 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
         if (result != null && result.isRent()) {
             Log.e(TAG, "Found rent content. Show trailer instead...");
-            result = getVideoInfo(client, result.getTrailerVideoId(), clickTrackingParams);
+            VideoInfo trailer = getVideoInfo(client, result.getTrailerVideoId(), clickTrackingParams);
+            // NEWTUBE(rent-reason): a trailer that cannot play either (an R-rated film's trailer is
+            // age-gated) says nothing about the film. Swapping it in turned "requires payment" into
+            // "Sign in to confirm your age", the reason the player then showed.
+            if (trailer != null && !trailer.isUnplayable()) {
+                result = trailer;
+            }
         }
 
         return result;
