@@ -2231,8 +2231,13 @@ public class VideoInfoService extends VideoInfoServiceBase {
                                 result.getPlayabilityStatus()) == null);
                 boolean startable = hasHls(liveWithoutDash)
                         || playable && (result.getDashManifestUrl() != null || hasHls(result));
-                AppClient liveSource = playable && !wallPlan.walled
-                        && visitOrder.subList(visitIndex + 1, visitOrder.size()).contains(PhoneSourcePlanner.LIVE_SOURCE)
+                // MEETUBE(issue #782): a walled order never holds the DASH source. It is asked all the
+                // same unless this wall refused it: the producer's refusal used to end every live here.
+                boolean dashDue = wallPlan.walled
+                        ? !mBotWall.isChallenged(wallKeys.network(), PhoneSourcePlanner.LIVE_SOURCE,
+                                android.os.SystemClock.elapsedRealtime())
+                        : visitOrder.subList(visitIndex + 1, visitOrder.size()).contains(PhoneSourcePlanner.LIVE_SOURCE);
+                AppClient liveSource = playable && dashDue && !attempted.contains(PhoneSourcePlanner.LIVE_SOURCE)
                         ? PhoneSourcePlanner.LIVE_SOURCE : AppClient.IOS_PRODUCER;
                 if (liveSeen && !startable && !attempted.contains(liveSource)) {
                     visitOrder = insertAfter(visitOrder, visitIndex, liveSource);

@@ -694,6 +694,26 @@ public class VideoInfoPlannerTest {
         }
     }
 
+    /** Issue #782: the wall refused the producer, not ANDROID_VR, and no live was ever asked of it. */
+    @Test
+    public void aLiveBehindTheBotWallGoesToTheDashClientFirst() {
+        VideoInfoBotWallTest.ShadowWalk.signedIn = true;
+        VideoInfoBotWallTest.ShadowWalk.script = (client, auth) -> client == AppClient.TV_TIZEN
+                ? kidsLiveAnswer(client, auth) : botCheck(auth);
+        BotWallBook wall = ReflectionHelpers.getField(service, "mBotWall");
+        BotWallBook.WalkEvidence walk = new BotWallBook.WalkEvidence();
+        long now = android.os.SystemClock.elapsedRealtime();
+        String network = VideoInfoBotWallTest.ShadowWalk.network;
+        wall.noteChallenge(network, walk, AppClient.VISIONOS, "a", now);
+        wall.noteChallenge(network, new BotWallBook.WalkEvidence(), AppClient.IOS_PRODUCER, "b", now);
+        assertTrue(wall.isWalled(network, now));
+
+        VideoInfoBotWallTest.ShadowWalk.script = (client, auth) -> client == AppClient.TV_TIZEN
+                ? kidsLiveAnswer(client, auth) : client == AppClient.ANDROID_VR ? liveAnswer(client, auth) : botCheck(auth);
+        assertEquals(AppClient.ANDROID_VR, open("live").getClient());
+        assertEquals(Arrays.asList("TV_TIZEN+auth", "ANDROID_VR"), calls());
+    }
+
     /** Members only is the same for every client, and a VOD never needs the live source. */
     @Test
     public void theProducerIsAskedOnlyForALive() {

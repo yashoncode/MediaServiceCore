@@ -571,6 +571,12 @@ final class BotWallBook {
         return isRouteFailedLocked(network, null, nowMs) ? mRoutes.get(network).failedReason : null;
     }
 
+    /** This attachment's wall has seen {@code client} refused. */
+    synchronized boolean isChallenged(@Nullable String network, AppClient client, long nowMs) {
+        Wall wall = activeWall(network, nowMs);
+        return wall != null && wall.challenged.contains(client);
+    }
+
     synchronized boolean isWalled(@Nullable String network, long nowMs) {
         return activeWall(network, nowMs) != null;
     }
