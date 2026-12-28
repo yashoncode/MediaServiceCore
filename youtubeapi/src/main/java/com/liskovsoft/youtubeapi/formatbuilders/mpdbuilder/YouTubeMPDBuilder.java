@@ -16,11 +16,15 @@ import org.xmlpull.v1.XmlSerializer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.TreeSet;
 
 /**
@@ -142,6 +146,13 @@ public class YouTubeMPDBuilder implements MPDBuilder {
             attribute("", "profiles", "urn:mpeg:dash:profile:isoff-on-demand:2011"); // Better caching. Default is isoff-main.
             attribute("", "type", "dynamic");
             attribute("", "minimumUpdatePeriod", "P100Y"); // no refresh (there is no dash url)
+            if (hasLiveClock()) {
+                attribute("", "availabilityStartTime", utcTime(mInfo.getStartTimeMs()));
+                int dvrSec = mInfo.getAdaptiveFormats().get(0).getMaxDvrDurationSec();
+                if (dvrSec > 0) {
+                    attribute("", "timeShiftBufferDepth", "PT" + dvrSec + "S");
+                }
+            }
 
             // TESTING
             //attribute("", "minimumBufferTime", "PT30S"); // no effect?
@@ -168,6 +179,13 @@ public class YouTubeMPDBuilder implements MPDBuilder {
             attribute("", "mediaPresentationDuration", durationParam);
         }
 
+        if (hasLiveClock()) {
+            // The start time above is by this device's clock, so the player must not take another one
+            startTag("", "UTCTiming");
+            attribute("", "schemeIdUri", "urn:mpeg:dash:utc:direct:2014");
+            attribute("", "value", utcTime(System.currentTimeMillis()));
+            endTag("", "UTCTiming");
+        }
 
         startTag("", "Period");
 
@@ -617,6 +635,12 @@ public class YouTubeMPDBuilder implements MPDBuilder {
         attribute("", "presentationTimeOffset", offsetUnitsStr); // in units
         //attribute("", "availabilityTimeOffset", "43200000");
 
+        if (hasLiveClock()) {
+            // No timeline: the player counts segments by the clock, so the live edge keeps moving
+            endTag("", "SegmentTemplate");
+            return;
+        }
+
         // lengthSeconds > 0 indicates past live stream
 
         // https://www.unified-streaming.com/blog/stop-numbering-underappreciated-power-dashs-segmenttimeline
@@ -773,6 +797,20 @@ public class YouTubeMPDBuilder implements MPDBuilder {
         }
         String length = mInfo.getLengthSeconds();
         return mInfo.isLive() || length == null || Helpers.parseInt(length) <= 0;
+    }
+
+    /**
+     * MEETUBE(issue #807): the live's start time is known, so the manifest can say which segment is the
+     * newest. Without it media3 refuses a dynamic manifest (IllegalStateException, "no start").
+     */
+    private boolean hasLiveClock() {
+        return isDynamicLive() && mInfo.isLive() && mInfo.getStartTimeMs() > 0 && mInfo.getSegmentDurationUs() > 0;
+    }
+
+    private static String utcTime(long timeMs) {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return format.format(new Date(timeMs));
     }
 
     @Override

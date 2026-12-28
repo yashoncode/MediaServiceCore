@@ -17,7 +17,8 @@ public abstract class DashInfoBase implements DashInfo {
     public int getSegmentDurationUs() {
         if (mSegmentDurationUs == -1) {
             //mSegmentDurationMs = (int) (getStreamDurationMs() / getLastSegmentNum());
-            mSegmentDurationUs = (int)(getStreamDurationMs() / ((float) getLastSegmentNum()) * 1_000);
+            // Rounded, in double: the error is multiplied by the segment number, millions in a 24/7 live
+            mSegmentDurationUs = (int)(getStreamDurationMs() * 1_000d / getLastSegmentNum() + 0.5);
         }
 
         return mSegmentDurationUs;

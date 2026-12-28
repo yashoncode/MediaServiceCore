@@ -2365,8 +2365,8 @@ public class VideoInfoService extends VideoInfoServiceBase {
                         android.util.Log.d("NetPath", "live-card stale-served video=" + videoId
                                 + " client=" + staleLive.getClient() + " before=challenge attempts=" + attempt);
                         return staleLive;
-                    } else if (hasHls(liveWithoutDash)) {
-                        return liveWithoutDash; // the same for a live held for its HLS
+                    } else if (canStartLive(liveWithoutDash)) {
+                        return liveWithoutDash; // the same for a held live
                     } else if (isChallengeConfirmed(signal, videoId, signInReasons.size() <= 1)) {
                         tripBotCheckCircuit(result, nextType, signal, authenticated,
                                 botCheck.ringExhausted());
@@ -2523,8 +2523,8 @@ public class VideoInfoService extends VideoInfoServiceBase {
                 && !isChallengeConfirmed(challenge.signal, videoId, signInReasons.size() <= 1)) {
             challenge = null; // the video's own refusal is published below
         }
-        if (hasHls(liveWithoutDash)) {
-            challenge = null; // something played: ANDROID_VR's challenge only cost the DASH manifest
+        if (canStartLive(liveWithoutDash)) {
+            challenge = null; // something played: the challenge only cost the manifest
         }
         if (challenge != null) {
             tripBotCheckCircuit(challenge.result, challenge.client, challenge.signal,
@@ -2547,6 +2547,15 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
     private static boolean hasHls(@Nullable VideoInfo result) {
         return result != null && result.getHlsManifestUrl() != null;
+    }
+
+    /**
+     * MEETUBE(issue #807): a live the account was served as formats alone plays too, from the manifest
+     * YouTubeMPDBuilder writes. It was dropped for the robot check of the sources asked after it.
+     */
+    private static boolean canStartLive(@Nullable VideoInfo result) {
+        return hasHls(result) || result != null && !result.isUnplayable() && !result.isAdaptiveFormatsBroken()
+                && result.getAdaptiveFormats() != null && !result.getAdaptiveFormats().isEmpty();
     }
 
     /**

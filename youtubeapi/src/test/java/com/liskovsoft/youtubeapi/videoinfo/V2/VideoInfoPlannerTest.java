@@ -714,6 +714,20 @@ public class VideoInfoPlannerTest {
         assertEquals(Arrays.asList("TV_TIZEN+auth", "ANDROID_VR"), calls());
     }
 
+    /** Issue #807: the account was served the live as formats, every manifest source met the robot check. */
+    @Test
+    public void aLiveServedAsFormatsAloneBeatsTheRobotCheck() {
+        VideoInfoBotWallTest.ShadowWalk.signedIn = true;
+        VideoInfoBotWallTest.ShadowWalk.script = (client, auth) -> client == AppClient.TV_TIZEN
+                ? kidsLiveAnswer(client, auth) : botCheck(auth);
+
+        VideoInfo result = open("live");
+        assertEquals(AppClient.TV_TIZEN, result.getClient());
+        assertFalse(result.isUnplayable());
+        assertTrue(calls().contains("ANDROID_VR"));
+        assertTrue(calls().contains("IOS_PRODUCER"));
+    }
+
     /** Members only is the same for every client, and a VOD never needs the live source. */
     @Test
     public void theProducerIsAskedOnlyForALive() {
