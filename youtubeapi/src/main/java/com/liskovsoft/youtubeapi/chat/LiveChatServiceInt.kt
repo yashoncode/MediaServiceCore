@@ -162,8 +162,9 @@ internal object LiveChatServiceInt {
             }
 
             val actions = chatResult?.getActions()
-            // Deletes, placeholders and the like have no renderer we know and came out as blank rows.
-            actions?.forEach { it?.let { ChatItemImpl(it).takeIf { item -> item.id != null }?.let(onChatItem::onChatItem) } }
+            // Placeholders and the like have no renderer we know and came out as blank rows.
+            actions?.forEach { it?.let { ChatItemImpl(it).takeIf { item -> item.id != null || item.type == ChatItem.TYPE_REMOVED }
+                ?.let(onChatItem::onChatItem) } }
 
             if (timeoutMs != null && !sleepUnlessStopped(timeoutMs.toLong(), stopSignal)) {
                 break

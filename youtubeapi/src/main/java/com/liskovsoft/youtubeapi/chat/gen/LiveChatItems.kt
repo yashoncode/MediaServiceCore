@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.chat.gen
 
+import com.google.gson.annotations.SerializedName
 import com.liskovsoft.youtubeapi.common.models.gen.IconItem
 import com.liskovsoft.youtubeapi.common.models.gen.TextItem
 import com.liskovsoft.youtubeapi.common.models.gen.ThumbnailItem
@@ -8,7 +9,16 @@ internal data class LiveChatAction(
     val addBannerToLiveChatCommand: AddBannerToLiveChatCommand?,
     val addChatItemAction: AddChatItemAction?,
     val addLiveChatTickerItemAction: AddChatItemAction? = null,
-    val removeBannerForLiveChatCommand: RemoveBanner? = null
+    val removeBannerForLiveChatCommand: RemoveBanner? = null,
+    @SerializedName(value = "removeChatItemAction", alternate = ["markChatItemAsDeletedAction"])
+    val removeChatItemAction: RemoveChatItem? = null,
+    @SerializedName(value = "removeChatItemByAuthorAction", alternate = ["markChatItemsByAuthorAsDeletedAction"])
+    val removeChatItemByAuthorAction: RemoveChatItem? = null
+)
+
+internal data class RemoveChatItem(
+    val targetItemId: String? = null,
+    val externalChannelId: String? = null
 )
 
 internal data class RemoveBanner(
@@ -80,8 +90,11 @@ internal data class LiveChatTextMessageRenderer(
     // Membership
     val headerPrimaryText: TextItem? = null,
     val headerSubtext: TextItem? = null,
-    val header: GiftPurchaseHeader? = null
+    val header: GiftPurchaseHeader? = null,
+    val contextMenuEndpoint: ContextMenuEndpoint? = null
 ) {
+    data class ContextMenuEndpoint(val liveChatItemContextMenuEndpoint: ContextMenuParams?)
+    data class ContextMenuParams(val params: String?)
     data class AuthorBadge(val liveChatAuthorBadgeRenderer: AuthorBadgeRenderer?)
     data class AuthorBadgeRenderer(val icon: IconItem?, val customThumbnail: ThumbnailItem?)
     data class RankButton(val buttonViewModel: RankButtonViewModel?)

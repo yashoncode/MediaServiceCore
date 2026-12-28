@@ -67,8 +67,7 @@ class ChatItemImplTest {
         assertEquals("@x", g.authorName)
     }
 
-    @Test fun placeholdersAndRemovalsAreNothing() {
+    @Test fun placeholdersAreNothing() {
         assertNull(item("""{"addChatItemAction":{"item":{"liveChatPlaceholderItemRenderer":{"id":"z"}}}}""").id)
-        assertNull(item("""{"removeChatItemAction":{"targetItemId":"z"}}""").id)
     }
 }

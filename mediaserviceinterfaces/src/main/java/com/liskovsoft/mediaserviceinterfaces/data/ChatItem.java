@@ -21,6 +21,8 @@ public interface ChatItem {
     int TYPE_UNPINNED = 7;
     /** A Super Chat's chip over the chat, for {@link #getDurationSec()}. */
     int TYPE_TICKER = 8;
+    /** A message was taken down: the one with this id or, with no id, all of {@link #getAuthorChannelId()}. */
+    int TYPE_REMOVED = 9;
 
     int ROLE_VIEWER = 0;
     int ROLE_MEMBER = 1;
@@ -32,6 +34,15 @@ public interface ChatItem {
     String getMessage();
     String getAuthorName();
     String getAuthorPhoto();
+
+    default String getAuthorChannelId() {
+        return null;
+    }
+
+    /** What YouTube asks for to give this message's menu, or null when it has none. */
+    default String getMenuParams() {
+        return null;
+    }
 
     default int getType() {
         return TYPE_TEXT;

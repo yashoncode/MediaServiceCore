@@ -28,14 +28,22 @@ internal data class ChatItemImpl(val liveChatAction: LiveChatAction): ChatItem {
         ?.filter { it.isCustomEmoji == true }
         ?.mapNotNull { emoji -> emoji.image?.getOptimalResThumbnailUrl()?.let { emoji.token() to it } }?.toMap() ?: emptyMap()
 
+    private val removed = liveChatAction.removeChatItemAction ?: liveChatAction.removeChatItemByAuthorAction
+
     override fun getId(): String? = when {
+        removed != null -> removed.targetItemId
         liveChatAction.removeBannerForLiveChatCommand != null -> liveChatAction.removeBannerForLiveChatCommand.targetActionId
         // A banner can also be a poll or a chat summary: only a message is a pin.
         banner != null -> if (banner.contents?.liveChatTextMessageRenderer != null) banner.actionId ?: renderer?.id else null
         else -> gift?.id ?: renderer?.id
     }
 
+    override fun getAuthorChannelId(): String? = removed?.externalChannelId ?: renderer?.authorExternalChannelId
+
+    override fun getMenuParams(): String? = renderer?.contextMenuEndpoint?.liveChatItemContextMenuEndpoint?.params
+
     override fun getType(): Int = when {
+        removed != null -> ChatItem.TYPE_REMOVED
         liveChatAction.removeBannerForLiveChatCommand != null -> ChatItem.TYPE_UNPINNED
         banner != null -> ChatItem.TYPE_PINNED
         ticker != null -> ChatItem.TYPE_TICKER
