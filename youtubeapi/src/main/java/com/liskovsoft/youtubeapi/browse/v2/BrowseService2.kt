@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.browse.v2
 
+import com.liskovsoft.youtubeapi.app.ProfileScope
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.youtubeapi.browse.v2.gen.*
@@ -808,7 +809,10 @@ internal open class BrowseService2 {
      * so Home stayed the signed-in feed. Web Home only goes with a main account. A brand account
      * (page id) gets the TV feed: the web session speaks as its owner, only the TV one as the brand.
      */
-    protected open fun useWebHome() = BrowseServiceGates.webHome && WebSession.isMainAccount()
+    protected open fun useWebHome() = BrowseServiceGates.webHome && WebSession.isMainAccount() && signs(MediaGroup.TYPE_HOME)
+
+    /** MEETUBE(profiles): a further profile on an account has a Home of its own, asked for without the account. */
+    private fun signs(groupType: Int) = !(ProfileScope.sOwnFeed && groupType == MediaGroup.TYPE_HOME)
 
     @Volatile
     private var mHomeChips: List<MediaGroup?>? = null
@@ -856,7 +860,7 @@ internal open class BrowseService2 {
         val continuationResult =
             mBrowseApi.getContinuationResultTV(BrowseApiHelper.getContinuationQuery(options.clientTV, nextPageKey))
 
-        return RetrofitHelper.get(continuationResult)?.let {
+        return RetrofitHelper.get(continuationResult, signs(groupType))?.let {
             val result = mutableListOf<MediaGroup?>()
             it.getShelves()?.forEach { if (it != null) addOrMerge(result, ShelfSectionMediaGroup(it, options)) }
             Pair(result, it.getContinuationToken())
@@ -930,7 +934,7 @@ internal open class BrowseService2 {
         val continuationResult =
             mBrowseApi.getContinuationResultTV(BrowseApiHelper.getContinuationQuery(options.clientTV, group.nextPageKey))
 
-        return RetrofitHelper.get(continuationResult)?.let {
+        return RetrofitHelper.get(continuationResult, signs(group.type))?.let {
             // Prepare to move LIVE items to the top. Multiple results should be combined first.
             val (overrideItems, overrideKey) = if (continueIfNeeded) continueIfNeededTV(it.getItems(), it.getContinuationToken(), options) else Pair(null, null)
 
@@ -962,7 +966,7 @@ internal open class BrowseService2 {
         val gridOptions = MediaGroupOptions.create(gridType)
         val browseResult = mBrowseApi.getBrowseResultTV(query(rowsOptions.clientTV))
 
-        return RetrofitHelper.get(browseResult)?.let {
+        return RetrofitHelper.get(browseResult, signs(sectionType))?.let {
             val result = mutableListOf<MediaGroup?>()
             it.getShelves()?.forEach { if (it != null) addOrMerge(result, ShelfSectionMediaGroup(it, rowsOptions)) }
 
