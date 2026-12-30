@@ -86,6 +86,10 @@ public interface ContentService {
     default Observable<List<MediaGroup>> getChannelSortingOptionsObserve(String channelId, boolean shorts) {
         return getChannelSortingOptionsObserve(channelId);
     }
+    /** MEETUBE(meetube#812): the channel's Playlists tab, an error for a channel without one. */
+    default Observable<MediaGroup> getChannelPlaylistsObserve(String channelId) {
+        return Observable.empty();
+    }
     Observable<MediaGroup> getChannelSearchObserve(String channelId, String query);
     Observable<List<MediaGroup>> getPlaylistRowsObserve();
     Observable<MediaGroup> getPlaylistsObserve();

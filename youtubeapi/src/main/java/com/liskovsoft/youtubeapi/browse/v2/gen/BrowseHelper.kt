@@ -55,6 +55,10 @@ internal fun BrowseResult.isHome(): Boolean = getTabs()?.getOrNull(0)?.getItems(
 internal fun BrowseResult.getRedirectBrowseId(): String? = onResponseReceivedActions?.firstNotNullOfOrNull { it?.navigateAction?.endpoint?.getBrowseId() }
 private fun BrowseResult.getRootTab() = getTabs()?.firstNotNullOfOrNull { if (it?.content != null) it else null }
 
+/** The opened tab when it is a channel's Playlists: its params start with the protobuf field 2 = "playlists". */
+internal fun BrowseResult.getPlaylistsTab(): TabRenderer? =
+    getRootTab()?.takeIf { it.getParams()?.startsWith("EglwbGF5bGlzdH") == true }
+
 /////
 
 private const val TAB_STYLE_NEW_CONTENT = "NEW_CONTENT"

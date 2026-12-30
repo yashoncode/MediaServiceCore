@@ -692,6 +692,11 @@ class YouTubeContentService implements ContentService {
     }
 
     @Override
+    public Observable<MediaGroup> getChannelPlaylistsObserve(String channelId) {
+        return RxHelper.fromCallable(() -> getBrowseService2().getChannelPlaylists(UtilsService.canonicalChannelId(channelId)));
+    }
+
+    @Override
     public Observable<MediaGroup> getChannelSearchObserve(String channelId, String query) {
         return RxHelper.fromCallable(() -> getChannelSearch(channelId, query));
     }

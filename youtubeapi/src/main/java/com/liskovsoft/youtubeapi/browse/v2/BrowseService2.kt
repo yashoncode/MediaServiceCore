@@ -436,6 +436,21 @@ internal open class BrowseService2 {
         return null
     }
 
+    /**
+     * MEETUBE(meetube#812): the channel's Playlists tab. A channel without one answers with its Home tab
+     * instead, which counts as none.
+     */
+    fun getChannelPlaylists(channelId: String?): MediaGroup? {
+        if (channelId == null) {
+            return null
+        }
+
+        val playlists = mBrowseApi.getBrowseResult(BrowseApiHelper.getChannelPlaylistsQuery(AppClient.WEB, channelId))
+        // No auth: WEB refuses the TV sign-in token with a 400
+        return RetrofitHelper.get(playlists, false)?.getPlaylistsTab()
+            ?.let { TabMediaGroup(it, MediaGroupOptions.create(MediaGroup.TYPE_CHANNEL, channelId)) }
+    }
+
     fun getChannelAsGridOld(channelId: String?): MediaGroup? {
         if (channelId == null) {
             return null
