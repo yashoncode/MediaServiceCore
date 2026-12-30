@@ -53,7 +53,8 @@ internal open class WatchNextService {
     }
 
     open fun getMetadata(videoId: String?, playlistId: String?, playlistIndex: Int, playlistParams: String?): MediaItemMetadata? {
-        val watchNext = getWatchNext(videoId, playlistId, playlistIndex, playlistParams) ?: return null
+        val answer = getWatchNext(videoId, playlistId, playlistIndex, playlistParams)
+        val watchNext = answer.value ?: return null
 
         if (videoId == null && watchNext.isEmpty()) {
             return null
@@ -62,7 +63,7 @@ internal open class WatchNextService {
         return MediaItemMetadataImpl(watchNext).apply {
             channelId?.let {
                 ChannelGroupServiceImpl.cachedChannel = ItemImpl(it, author, authorImageUrl)
-                if (!YouTubeSignInService.instance().isSigned) {
+                if (!answer.asAccount) {
                     isSubscribedOverrideItem = ChannelGroupServiceImpl.isSubscribed(it)
                 } else if (isSubscribed != ChannelGroupServiceImpl.isSubscribed(it)) {
                     ChannelGroupServiceImpl.subscribe(isSubscribed, it, author, authorImageUrl)
@@ -161,15 +162,22 @@ internal open class WatchNextService {
         return getUnlocalizedTitleResult(videoId)?.title
     }
 
-    private fun getWatchNext(videoId: String?, playlistId: String?, playlistIndex: Int, playlistParams: String?): WatchNextResult? {
-        return getWatchNext(WatchNextApiHelper.getWatchNextQuery(
-            MediaGroupOptions.create(MediaGroup.TYPE_SUGGESTIONS).clientTV, videoId, playlistId, playlistIndex, playlistParams))
+    private fun getWatchNext(videoId: String?, playlistId: String?, playlistIndex: Int, playlistParams: String?): AccountFirst.Answer<WatchNextResult> {
+        val query = WatchNextApiHelper.getWatchNextQuery(
+            MediaGroupOptions.create(MediaGroup.TYPE_SUGGESTIONS).clientTV, videoId, playlistId, playlistIndex, playlistParams)
+        val isSigned = YouTubeSignInService.instance().isSigned
+
+        // A playlist can be private: only the account's answer has its videos
+        return if (isSigned && videoId != null && playlistId == null)
+            AccountFirst.get({ getWatchNext(query, true) }, { getWatchNext(query, false) })
+        else
+            AccountFirst.Answer(getWatchNext(query, true), isSigned)
     }
 
-    private fun getWatchNext(query: String): WatchNextResult? {
+    private fun getWatchNext(query: String, auth: Boolean): WatchNextResult? {
         val wrapper = mWatchNextApi.getWatchNextResult(query, mAppService.visitorData)
 
-        return RetrofitHelper.get(wrapper)
+        return RetrofitHelper.get(wrapper, auth)
     }
 
     private fun continueWatchNext(query: String, auth: Boolean = true): WatchNextResultContinuation? {
